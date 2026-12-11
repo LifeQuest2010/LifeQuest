@@ -176,17 +176,6 @@
             <span>🔒</span>
             <span>Rules</span>
           </button>
-
-          <button type="button" onclick="exportSaveData()" title="Export backup JSON" class="px-3 py-2.5 sm:py-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-emerald-300 text-xs font-bold flex items-center gap-1.5 transition-all">
-            <span>⬇️</span>
-            <span>Export</span>
-          </button>
-
-          <button type="button" onclick="triggerImportSaveData()" title="Import backup JSON" class="px-3 py-2.5 sm:py-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-sky-300 text-xs font-bold flex items-center gap-1.5 transition-all">
-            <span>⬆️</span>
-            <span>Import</span>
-          </button>
-          <input id="input-import-file" type="file" accept=".json,application/json" onchange="handleImportFile(event)" class="hidden" />
         </div>
       </div>
     </header>
@@ -3193,59 +3182,6 @@
         switchPage(currentPage);
       }
     };
-
-    // Export current state as a downloadable JSON backup file
-    function exportSaveData() {
-      try {
-        saveState();
-        const dataStr = JSON.stringify(state, null, 2);
-        const blob = new Blob([dataStr], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `lifequest-backup-${getTodayISO()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        playSfx('click');
-        showToast('Backup Exported', 'Saved JSON file to your computer', 'emerald');
-      } catch (err) {
-        showToast('Export Failed', 'Could not export save data', 'rose');
-      }
-    }
-
-    // Trigger hidden file input to load a JSON backup file
-    function triggerImportSaveData() {
-      const input = document.getElementById('input-import-file');
-      if (!input) return;
-      input.value = '';
-      input.click();
-    }
-
-    // Read selected JSON file, normalize state, persist, and re-render
-    function handleImportFile(event) {
-      const file = event && event.target && event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const parsed = JSON.parse(String(e.target.result || ''));
-          if (!parsed || typeof parsed !== 'object') {
-            showToast('Invalid Backup File', 'JSON root must be an object', 'rose');
-            return;
-          }
-          state = normalizeState(parsed);
-          saveState();
-          renderAll();
-          playSfx('quest');
-          showToast('Data Imported!', 'Your quests, stats, and progress are restored', 'emerald');
-        } catch (err) {
-          showToast('Import Error', 'Invalid JSON format', 'rose');
-        }
-      };
-      reader.readAsText(file);
-    }
   </script>
 </body>
 </html>
