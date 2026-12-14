@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#07090f" />
   <title>LifeQuest RPG</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
@@ -136,7 +137,7 @@
         </div>
       </div>
 
-      <!-- Right: Gold, Streak, Sound & Rules Controls -->
+      <!-- Right: Gold, Streak, Google Sync, Sound & Rules Controls -->
       <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3">
         <div class="flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 shadow-inner">
           <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-yellow-300 to-amber-600 flex items-center justify-center text-slate-950 font-black text-xs sm:text-sm shadow shrink-0">
@@ -159,7 +160,12 @@
         </div>
 
         <div class="col-span-2 sm:col-auto flex items-center justify-end gap-2">
-          <button id="sound-toggle-btn" onclick="toggleSound()" title="Toggle Sound Effects" class="flex-1 sm:flex-initial flex items-center justify-center p-2.5 sm:p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-slate-200 transition-all">
+          <button id="google-sync-btn" onclick="openGoogleSyncModal()" title="Sync with Google Drive across devices" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all">
+            <span>☁️</span>
+            <span id="google-sync-status-label">Google Sync</span>
+          </button>
+
+          <button id="sound-toggle-btn" onclick="toggleSound()" title="Toggle Sound Effects" class="p-2.5 sm:p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-white/10 text-slate-200 transition-all">
             <svg id="sound-icon-on" class="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
@@ -618,6 +624,70 @@
     </button>
   </nav>
 
+  <!-- Google Drive Cloud Sync Modal -->
+  <div id="modal-google-sync" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="arcane-card rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>☁️</span>
+          <span>Google Drive Sync</span>
+        </h3>
+        <button onclick="closeModal('modal-google-sync')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="rounded-xl bg-slate-900/90 border border-white/10 p-3.5 text-xs space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Account Status:</span>
+            <span id="google-account-status" class="font-mono font-bold text-amber-300">Not Signed In</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400">Last Cloud Sync:</span>
+            <span id="google-last-sync" class="font-mono text-slate-300">Never</span>
+          </div>
+        </div>
+
+        <div>
+          <label for="input-google-client-id" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+            Google OAuth Web Client ID
+          </label>
+          <input
+            id="input-google-client-id"
+            type="text"
+            placeholder="xxxx.apps.googleusercontent.com"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">
+            Add <span class="font-mono text-slate-300">https://swiftkeypess2222-code.github.io</span> to Authorized JavaScript origins in Google Cloud Console.
+          </p>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 rounded-xl bg-slate-900/70 border border-white/10 px-3.5 py-2.5 cursor-pointer">
+          <span class="text-xs font-semibold text-slate-200">Auto-save changes to Google Drive</span>
+          <input id="input-google-autosync" type="checkbox" class="w-4 h-4 accent-sky-400 rounded" />
+        </label>
+
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button type="button" onclick="signInWithGoogleDrive()" class="flex-1 py-2.5 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all">
+            Sign In with Google
+          </button>
+          <button type="button" onclick="signOutGoogleDrive()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all">
+            Sign Out
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/10">
+          <button type="button" onclick="pushStateToGoogleDrive(true)" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-bold transition-all">
+            ⬆ Save to Drive
+          </button>
+          <button type="button" onclick="pullStateFromGoogleDrive(true)" class="gold-glow-btn py-2.5 px-3 rounded-xl text-amber-300 text-xs font-bold transition-all">
+            ⬇ Load from Drive
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Edit Hero Profile Modal -->
   <div id="modal-profile" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
     <div class="arcane-card rounded-2xl p-5 sm:p-6 w-full max-w-md">
@@ -1042,11 +1112,36 @@
     </div>
   </div>
 
+  <!-- Custom Action Confirmation Modal (Delete Log Entry / Confirm Tavern Purchase) -->
+  <div id="modal-confirm-action" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="arcane-card rounded-2xl p-5 sm:p-6 w-full max-w-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="confirm-action-title" class="text-lg font-bold text-white">Confirm Action</h3>
+        <button onclick="closeConfirmActionModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <p id="confirm-action-message" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeConfirmActionModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all">
+          Cancel
+        </button>
+        <button type="button" id="confirm-action-submit-btn" onclick="executePendingConfirmAction()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ======================================================================= -->
   <!-- APPLICATION LOGIC                                                       -->
   <!-- ======================================================================= -->
   <script>
     const STORAGE_KEY = 'lifequest_rpg_v2_zero_start';
+    const GOOGLE_SYNC_PREFS_KEY = 'lifequest_rpg_google_sync_v1';
+    const GOOGLE_DRIVE_FILE_NAME = 'lifequest_rpg_save.json';
+    const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+    // Optional: set your Google OAuth Web Client ID here or inside the Google Sync modal
+    const DEFAULT_GOOGLE_CLIENT_ID = '';
+
     const LEGACY_STORAGE_KEYS = [
       'lifequest_rpg_v2_zero_start',
       'lifequest_rpg_state_v4',
@@ -1316,6 +1411,283 @@
     let expandedHistoryDates = {};
     let customDaysPanelOpen = state.statsTimeframe === 'custom';
     let isApplyingCloudState = false;
+    let pendingConfirmCallback = null;
+
+    function openConfirmActionModal({ title, message, confirmLabel = 'Confirm', tone = 'danger', onConfirm }) {
+      const titleEl = document.getElementById('confirm-action-title');
+      const msgEl = document.getElementById('confirm-action-message');
+      const submitBtn = document.getElementById('confirm-action-submit-btn');
+
+      if (titleEl) titleEl.textContent = title || 'Confirm Action';
+      if (msgEl) msgEl.textContent = message || 'Are you sure you want to continue?';
+      if (submitBtn) {
+        submitBtn.textContent = confirmLabel;
+        submitBtn.className = tone === 'gold'
+          ? 'gold-glow-btn px-4 py-2 rounded-xl text-amber-300 text-xs font-bold transition-all'
+          : 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all';
+      }
+
+      pendingConfirmCallback = typeof onConfirm === 'function' ? onConfirm : null;
+      openModal('modal-confirm-action');
+    }
+
+    function closeConfirmActionModal() {
+      pendingConfirmCallback = null;
+      closeModal('modal-confirm-action');
+    }
+
+    function executePendingConfirmAction() {
+      const fn = pendingConfirmCallback;
+      pendingConfirmCallback = null;
+      closeModal('modal-confirm-action');
+      if (typeof fn === 'function') fn();
+    }
+
+    // Google Drive Sync state
+    let googleSyncPrefs = {
+      clientId: DEFAULT_GOOGLE_CLIENT_ID,
+      autoSync: true,
+      lastSync: null
+    };
+    let googleAccessToken = null;
+    let googleTokenExpiry = 0;
+    let googleAutoSyncTimer = null;
+
+    function loadGoogleSyncPrefs() {
+      try {
+        const raw = localStorage.getItem(GOOGLE_SYNC_PREFS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          googleSyncPrefs = {
+            clientId: (parsed.clientId || DEFAULT_GOOGLE_CLIENT_ID || '').trim(),
+            autoSync: parsed.autoSync !== false,
+            lastSync: parsed.lastSync || null
+          };
+        }
+      } catch (e) {}
+    }
+
+    function saveGoogleSyncPrefs() {
+      try {
+        localStorage.setItem(GOOGLE_SYNC_PREFS_KEY, JSON.stringify(googleSyncPrefs));
+      } catch (e) {}
+    }
+
+    function updateGoogleSyncUi() {
+      const labelEl = document.getElementById('google-sync-status-label');
+      const statusEl = document.getElementById('google-account-status');
+      const lastSyncEl = document.getElementById('google-last-sync');
+      const clientInput = document.getElementById('input-google-client-id');
+      const autoSyncCheckbox = document.getElementById('input-google-autosync');
+
+      const signedIn = Boolean(googleAccessToken && Date.now() < googleTokenExpiry);
+      if (labelEl) {
+        labelEl.textContent = signedIn ? 'Synced' : 'Google Sync';
+      }
+      if (statusEl) {
+        statusEl.textContent = signedIn ? 'Connected to Google Drive' : 'Not Signed In';
+        statusEl.className = signedIn
+          ? 'font-mono font-bold text-emerald-400'
+          : 'font-mono font-bold text-amber-300';
+      }
+      if (lastSyncEl) {
+        lastSyncEl.textContent = googleSyncPrefs.lastSync || 'Never';
+      }
+      if (clientInput && document.activeElement !== clientInput) {
+        clientInput.value = googleSyncPrefs.clientId || '';
+      }
+      if (autoSyncCheckbox) {
+        autoSyncCheckbox.checked = Boolean(googleSyncPrefs.autoSync);
+      }
+    }
+
+    function openGoogleSyncModal() {
+      updateGoogleSyncUi();
+      openModal('modal-google-sync');
+    }
+
+    function persistGoogleModalSettings() {
+      const clientInput = document.getElementById('input-google-client-id');
+      const autoSyncCheckbox = document.getElementById('input-google-autosync');
+      if (clientInput) {
+        googleSyncPrefs.clientId = clientInput.value.trim();
+      }
+      if (autoSyncCheckbox) {
+        googleSyncPrefs.autoSync = Boolean(autoSyncCheckbox.checked);
+      }
+      saveGoogleSyncPrefs();
+    }
+
+    function requestGoogleAccessToken(onSuccess, interactive = true) {
+      persistGoogleModalSettings();
+      const clientId = googleSyncPrefs.clientId;
+      if (!clientId) {
+        showToast('Add your Google OAuth Client ID first', 'See the Google Sync setup guide for steps.', 'rose');
+        return;
+      }
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        showToast('Google sign-in script is still loading', 'Please wait a moment and try again.', 'rose');
+        return;
+      }
+
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: GOOGLE_DRIVE_SCOPE,
+        callback: (tokenResponse) => {
+          if (tokenResponse && tokenResponse.access_token) {
+            googleAccessToken = tokenResponse.access_token;
+            googleTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3599) * 1000) - 10000;
+            updateGoogleSyncUi();
+            if (typeof onSuccess === 'function') onSuccess();
+          } else if (interactive) {
+            showToast('Google Sign-In Cancelled', '', 'rose');
+          }
+        }
+      });
+
+      tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+    }
+
+    function signInWithGoogleDrive() {
+      requestGoogleAccessToken(() => {
+        showToast('Connected to Google Drive', 'Checking your cloud save...', 'emerald');
+        pullStateFromGoogleDrive(false);
+      }, true);
+    }
+
+    function signOutGoogleDrive() {
+      const tokenToRevoke = googleAccessToken;
+      googleAccessToken = null;
+      googleTokenExpiry = 0;
+      if (tokenToRevoke && window.google && window.google.accounts && window.google.accounts.oauth2) {
+        try {
+          window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
+        } catch (e) {}
+      }
+      updateGoogleSyncUi();
+      showToast('Signed out of Google Drive', '', 'indigo');
+    }
+
+    async function findDriveSaveFileId() {
+      const params = new URLSearchParams({
+        spaces: 'appDataFolder',
+        fields: 'files(id, name, modifiedTime)',
+        q: `name = '${GOOGLE_DRIVE_FILE_NAME}' and trashed = false`
+      });
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${googleAccessToken}` }
+      });
+      if (!res.ok) {
+        throw new Error(`Drive list failed (${res.status})`);
+      }
+      const data = await res.json();
+      return Array.isArray(data.files) && data.files.length > 0 ? data.files[0].id : null;
+    }
+
+    async function pushStateToGoogleDrive(showFeedback = true) {
+      persistGoogleModalSettings();
+      if (!googleAccessToken || Date.now() >= googleTokenExpiry) {
+        if (showFeedback) {
+          requestGoogleAccessToken(() => pushStateToGoogleDrive(true), true);
+        }
+        return;
+      }
+
+      try {
+        const existingId = await findDriveSaveFileId();
+        const payload = JSON.stringify(state);
+
+        if (existingId) {
+          const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${googleAccessToken}`,
+              'Content-Type': 'application/json'
+            },
+            body: payload
+          });
+          if (!res.ok) throw new Error(`Drive update failed (${res.status})`);
+        } else {
+          const boundary = 'lifequest_boundary_' + Date.now();
+          const metadata = JSON.stringify({
+            name: GOOGLE_DRIVE_FILE_NAME,
+            parents: ['appDataFolder']
+          });
+          const multipartBody =
+            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
+            `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
+            `--${boundary}--`;
+
+          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${googleAccessToken}`,
+              'Content-Type': `multipart/related; boundary=${boundary}`
+            },
+            body: multipartBody
+          });
+          if (!res.ok) throw new Error(`Drive create failed (${res.status})`);
+        }
+
+        googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveGoogleSyncPrefs();
+        updateGoogleSyncUi();
+        if (showFeedback) {
+          showToast('Saved to Google Drive', 'Your progress is backed up to the cloud.', 'emerald');
+        }
+      } catch (err) {
+        if (showFeedback) {
+          showToast('Google Drive Sync Failed', err.message || 'Check your connection or permissions.', 'rose');
+        }
+      }
+    }
+
+    async function pullStateFromGoogleDrive(showFeedback = true) {
+      persistGoogleModalSettings();
+      if (!googleAccessToken || Date.now() >= googleTokenExpiry) {
+        if (showFeedback) {
+          requestGoogleAccessToken(() => pullStateFromGoogleDrive(true), true);
+        }
+        return;
+      }
+
+      try {
+        const fileId = await findDriveSaveFileId();
+        if (!fileId) {
+          if (showFeedback) {
+            showToast('No Cloud Save Found Yet', 'Click "Save to Drive" first to upload your data.', 'indigo');
+          }
+          return;
+        }
+
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+          headers: { Authorization: `Bearer ${googleAccessToken}` }
+        });
+        if (!res.ok) throw new Error(`Drive download failed (${res.status})`);
+
+        const cloudText = await res.text();
+        window.applyGoogleCloudState(cloudText);
+        googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveGoogleSyncPrefs();
+        updateGoogleSyncUi();
+        if (showFeedback) {
+          showToast('Loaded from Google Drive', 'Your quests, XP, gold & history are up to date.', 'emerald');
+        }
+      } catch (err) {
+        if (showFeedback) {
+          showToast('Failed to Load from Drive', err.message || 'Please try again.', 'rose');
+        }
+      }
+    }
+
+    function scheduleAutoGoogleSync() {
+      if (!googleSyncPrefs.autoSync || isApplyingCloudState) return;
+      if (!googleAccessToken || Date.now() >= googleTokenExpiry) return;
+      clearTimeout(googleAutoSyncTimer);
+      googleAutoSyncTimer = setTimeout(() => {
+        pushStateToGoogleDrive(false);
+      }, 1200);
+    }
 
     let focusPresetMinutes = state.settings?.focusMinutesSelected || 25;
     let focusSecondsRemaining = focusPresetMinutes * 60;
@@ -1378,6 +1750,7 @@
       if (!isApplyingCloudState && window.LifeQuestGoogleSync && typeof window.LifeQuestGoogleSync.saveStateToCloud === 'function') {
         window.LifeQuestGoogleSync.saveStateToCloud(state);
       }
+      scheduleAutoGoogleSync();
     }
 
     function pruneExpiredDailyBadHabits() {
@@ -2032,17 +2405,14 @@
     function normalizeTypedDateQuery(rawInput) {
       const q = String(rawInput || '').trim();
       if (!q) return '';
-      // Support YYYY-MM-DD or YYYY/MM/DD
       const ymd = q.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})$/);
       if (ymd) {
         return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
       }
-      // Support DD-MM-YYYY or DD/MM/YYYY
       const dmy = q.match(/^(\d{1,2})[-\/\.](\d{1,2})[-\/\.](\d{4})$/);
       if (dmy) {
         return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
       }
-      // Support DD-MM or DD/MM (defaults to current year)
       const dm = q.match(/^(\d{1,2})[-\/\.](\d{1,2})$/);
       if (dm) {
         const yr = new Date().getFullYear();
@@ -2059,7 +2429,7 @@
 
       const normalized = normalizeTypedDateQuery(q);
       const weekday = getWeekdayName(dateStr).toLowerCase();
-      const parts = String(dateStr).split('-'); // [YYYY, MM, DD]
+      const parts = String(dateStr).split('-');
       const dmyStr = parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : '';
       const slashDmy = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
       const slashYmd = parts.length === 3 ? `${parts[0]}/${parts[1]}/${parts[2]}` : '';
@@ -2370,6 +2740,9 @@
                           : `<span class="text-emerald-400 font-bold">+${log.xp} XP • +${log.gold}G</span>`
                         }
                         <span class="text-slate-500">${escapeHtml(log.time || '')}</span>
+                        <button type="button" onclick="confirmDeleteHistoryLog('${log.id}')" title="Delete from Log" class="w-5 h-5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/35 flex items-center justify-center text-[10px] font-bold transition-colors shrink-0">
+                          ✕
+                        </button>
                       </div>
                     </div>
                   `;
@@ -2379,6 +2752,62 @@
           </div>
         `;
       }).join('');
+    }
+
+    function confirmDeleteHistoryLog(logId) {
+      const logEntry = state.history.find(l => l.id === logId);
+      if (!logEntry) return;
+
+      const isPenalty = logEntry.kind === 'Bad Habit' || logEntry.kind === 'penalty' || (Number(logEntry.gold) < 0);
+      const isFocus = logEntry.kind === 'Focus' || logEntry.kind === 'focus';
+      const itemTypeLabel = isPenalty ? 'Bad Habit' : (isFocus ? 'Focus Session' : 'Logged Quest');
+
+      openConfirmActionModal({
+        title: `Delete ${itemTypeLabel}?`,
+        message: `Are you sure you want to delete "${logEntry.title}" from the log? Its XP, Gold, and stats impact will be reverted.`,
+        confirmLabel: 'Yes, Delete',
+        tone: 'danger',
+        onConfirm: () => deleteHistoryLog(logId)
+      });
+    }
+
+    function deleteHistoryLog(logId) {
+      const idx = state.history.findIndex(l => l.id === logId);
+      if (idx === -1) return;
+
+      const logEntry = state.history[idx];
+      const isPenalty = logEntry.kind === 'Bad Habit' || logEntry.kind === 'penalty' || (Number(logEntry.gold) < 0);
+      const isFocus = logEntry.kind === 'Focus' || logEntry.kind === 'focus';
+
+      if (isPenalty) {
+        const refundedGold = Math.abs(Number(logEntry.gold) || 0);
+        state.profile.gold = +(state.profile.gold + refundedGold).toFixed(2);
+        if (logEntry.habitId) {
+          state.badHabits = state.badHabits.filter(h => h.id !== logEntry.habitId);
+        }
+      } else if (isFocus) {
+        const mins = Number(logEntry.durationMinutes) || 0;
+        state.stats.focusMinutes = Math.max(0, (state.stats.focusMinutes || 0) - mins);
+      } else {
+        const xpVal = Number(logEntry.xp) || 0;
+        const goldVal = Number(logEntry.gold) || 0;
+        adjustXpAndGoldDelta(-xpVal, -goldVal, logEntry.skillId || null, null, xpVal, 0);
+        state.stats.questsDone = Math.max(0, (state.stats.questsDone || 0) - 1);
+
+        if (logEntry.questId) {
+          const linkedQuest = state.quests.find(q => q.id === logEntry.questId);
+          if (linkedQuest) {
+            linkedQuest.completed = false;
+            delete linkedQuest.completedDate;
+          }
+        }
+      }
+
+      state.history.splice(idx, 1);
+      saveState();
+      renderAll();
+      playSfx('penalty');
+      showToast('Deleted from Log', logEntry.title, 'rose');
     }
 
     function openHabitModal(dateStr = null) {
@@ -2607,12 +3036,28 @@
         showToast('Not enough Gold!', `Need ${item.cost}G (You have ${state.profile.gold}G)`, 'rose');
         return;
       }
-      state.profile.gold = +(state.profile.gold - item.cost).toFixed(2);
-      state.stats.rewardsClaimed = (state.stats.rewardsClaimed || 0) + 1;
-      saveState();
-      renderAll();
-      playSfx('quest');
-      showToast(`Claimed: ${item.title}!`, `-${item.cost} Gold spent`, 'gold');
+
+      openConfirmActionModal({
+        title: 'Confirm Purchase',
+        message: `Do you want to buy "${item.icon} ${item.title}" for ${item.cost} Gold?`,
+        confirmLabel: `Buy (${item.cost}G)`,
+        tone: 'gold',
+        onConfirm: () => {
+          const latestItem = state.rewards.find(r => r.id === id);
+          if (!latestItem) return;
+          if (state.profile.gold < latestItem.cost) {
+            playSfx('penalty');
+            showToast('Not enough Gold!', `Need ${latestItem.cost}G (You have ${state.profile.gold}G)`, 'rose');
+            return;
+          }
+          state.profile.gold = +(state.profile.gold - latestItem.cost).toFixed(2);
+          state.stats.rewardsClaimed = (state.stats.rewardsClaimed || 0) + 1;
+          saveState();
+          renderAll();
+          playSfx('quest');
+          showToast(`Claimed: ${latestItem.title}!`, `-${latestItem.cost} Gold spent`, 'gold');
+        }
+      });
     }
 
     function deleteReward(id) {
@@ -3111,7 +3556,6 @@
       renderAttributesHoursBreakdown(days, tfLabel);
     }
 
-    // Updates only the total hours/minutes summary for the selected timeframe without rendering per-attribute cards
     function renderAttributesHoursBreakdown(days, tfLabel) {
       const subtitleEl = document.getElementById('attributes-hours-subtitle');
       const totalBadgeEl = document.getElementById('attributes-total-hours-badge');
@@ -3165,6 +3609,7 @@
       pruneExpiredDailyBadHabits();
       renderHeader();
       updateSoundIcons();
+      updateGoogleSyncUi();
       renderSkills();
       renderQuests();
       renderBadHabits();
@@ -3177,6 +3622,7 @@
     }
 
     window.onload = function () {
+      loadGoogleSyncPrefs();
       renderAll();
       if (currentPage !== 1) {
         switchPage(currentPage);
