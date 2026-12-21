@@ -856,7 +856,7 @@
               <div>
                 <div class="eyebrow">Discipline · Weeks</div>
                 <h2 class="font-display-it text-xl sm:text-2xl font-semibold text-white tracking-tight mt-0.5">Weekly Discipline</h2>
-                <p class="text-[11px] text-slate-400 mt-1">Total hours worked in each week.</p>
+                <p class="text-[11px] text-slate-400 mt-1">Total hours worked in each week. Tap a column to see what is in it.</p>
               </div>
               <div class="flex flex-col items-end gap-1.5">
                 <button onclick="openWeekGoalModal()" class="cal-today" style="padding:.3rem .8rem;font-size:11px"><span id="ana-week-goal-label">Set goal</span> ✎</button>
@@ -1273,6 +1273,18 @@
           <button onclick="saveWeekGoal(false)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Save</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- What makes up a week -->
+  <div id="modal-week" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
+    <div class="arcane-card rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="week-title" class="text-lg font-bold text-white"></h3>
+        <button onclick="closeModal('modal-week')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div id="week-sum" class="text-xs font-mono text-emerald-300 mb-3"></div>
+      <div id="week-list" class="flex flex-col"></div>
     </div>
   </div>
 
@@ -5370,11 +5382,13 @@
       return `<div class="cal-scroll" id="log-scroll"><div class="cal-inner"><div class="cal-mhead">${heads}</div><div class="cal-month">${cells}</div></div></div>`;
     }
 
+    function dayMinutes(iso) { return logsOn(iso).reduce((s, l) => s + (Number(l.durationMinutes) || 0), 0); }
+
     function renderLogDay() {
       const iso = logSel;
       const items = logsOn(iso);
       const quests = items.filter(l => logKind(l) !== 'habit' && logKind(l) !== 'tracker');
-      const mins = items.reduce((s, l) => s + (Number(l.durationMinutes) || 0), 0);
+      const mins = dayMinutes(iso);
       const xp = quests.reduce((s, l) => s + (Number(l.xp) || 0), 0);
       const wd = getWeekdayName(iso);
       document.getElementById('log-day-title').textContent = `${wd ? wd + ' • ' : ''}${iso === getTodayISO() ? `Today (${iso})` : iso}`;
@@ -5515,9 +5529,9 @@
         for (let i = 0; i < 7; i++) {
           const d = new Date(ws); d.setDate(ws.getDate() + i);
           if (d > today) break;
-          sum += ctx.hours(isoFromDate(d));
+          sum += dayMinutes(isoFromDate(d)) / 60;
         }
-        bars.push({ label: ws.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), v: sum });
+        bars.push({ label: ws.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), v: sum, iso: isoFromDate(ws) });
       }
       const Wd = 620, Ht = 280, L = 40, B = 40, T = 16, R = 10;
       const iw = Wd - L - R, ih = Ht - T - B, bw = iw / bars.length;
@@ -5540,8 +5554,8 @@
         const x = L + i * bw + bw * 0.15, w = bw * 0.7;
         if (b.v > 0) {
           const hh = Math.max(2, (b.v / top) * ih);
-          svg += `<rect x="${x}" y="${T + ih - hh}" width="${w}" height="${hh}" rx="4" fill="url(#wkGrad)"><title>${b.label} • ${formatHoursMinutes(b.v * 60)}</title></rect>`;
-          svg += `<text x="${x + w / 2}" y="${T + ih - hh - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#99f6e4" font-family="JetBrains Mono, monospace">${+b.v.toFixed(1)}h</text>`;
+          svg += `<rect x="${x}" y="${T + ih - hh}" width="${w}" height="${hh}" rx="4" fill="url(#wkGrad)" style="cursor:pointer" onclick="showWeek('${b.iso}')"><title>${b.label} • ${formatHoursMinutes(b.v * 60)}</title></rect>`;
+          svg += `<text x="${x + w / 2}" y="${T + ih - hh - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#99f6e4" font-family="JetBrains Mono, monospace">${formatHoursMinutes(b.v * 60)}</text>`;
         }
         svg += `<text x="${x + w / 2}" y="${Ht - 16}" text-anchor="middle" font-size="10.5" fill="rgba(255,255,255,.6)" font-family="JetBrains Mono, monospace">${b.label}</text>`;
       });
@@ -5656,6 +5670,51 @@
       state.settings.weeklyGoalHours = auto ? null : Math.min(168, v);
       saveState(); closeModal('modal-week-goal'); renderAnalytics();
       showToast('Weekly goal', auto ? 'Auto' : `${state.settings.weeklyGoalHours}h per week`, 'emerald');
+    }
+
+    // ---------------- which entries make up one week
+    let weekShown = null;
+    function showWeek(startIso) {
+      weekShown = startIso;
+      const end = dateFromISO(startIso); end.setDate(end.getDate() + 6);
+      const endIso = isoFromDate(end);
+      const list = state.history
+        .filter(l => l.date >= startIso && l.date <= endIso && logKind(l) !== 'habit' && logKind(l) !== 'tracker')
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const total = kind => list.filter(l => logKind(l) === kind).reduce((s, l) => s + (Number(l.durationMinutes) || 0), 0);
+      document.getElementById('week-title').textContent = `${startIso} → ${endIso}`;
+      document.getElementById('week-sum').textContent = `Total ${formatHoursMinutes(total('quest') + total('focus'))} (Quests ${formatHoursMinutes(total('quest'))} + Focus ${formatHoursMinutes(total('focus'))})`;
+      const days = Array.from({ length: 7 }, (_, i) => { const d = dateFromISO(startIso); d.setDate(d.getDate() + i); return isoFromDate(d); });
+      const dayRows = days.map(d => `<div class="flex justify-between py-1 px-1 text-xs font-mono text-white"><span>${getWeekdayName(d)} ${d}</span><b>${formatHoursMinutes(dayMinutes(d))}</b></div>`).join('');
+      document.getElementById('week-list').innerHTML = `<div class="mb-3 pb-2 border-b border-white/10">${dayRows}</div>` + (list.length ? list.map(l => `
+        <div class="quest-row flex items-center justify-between gap-2 py-2 px-1">
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-white break-words">${escapeHtml(l.title)}</div>
+            <div class="text-[10px] font-mono text-slate-400">${getWeekdayName(l.date)} ${l.date} • ${logKind(l) === 'focus' ? 'Focus Arena' : 'Quest'}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs font-mono font-bold text-amber-300">${formatHoursMinutes(Number(l.durationMinutes) || 0)}</span>
+            <button onclick="removeWeekEntry('${l.id}')" title="Delete" class="p-1 text-slate-500 hover:text-rose-400 text-xs">✕</button>
+          </div>
+        </div>`).join('') : '<div class="text-xs text-slate-400 py-3">Nothing in this week.</div>');
+      openModal('modal-week');
+    }
+    function removeWeekEntry(id) {
+      const l = state.history.find(x => x.id === id);
+      if (!l || !confirm(`Delete "${l.title}" from your log? Its time, XP and gold are removed.`)) return;
+      if (logKind(l) === 'focus') {
+        state.stats.focusMinutes = Math.max(0, (state.stats.focusMinutes || 0) - (Number(l.durationMinutes) || 0));
+      } else {
+        const xp = Number(l.xp) || 0;
+        adjustXpAndGoldDelta(-xp, -(Number(l.gold) || 0), l.skillId, l.skillId, xp, 0);
+        const sub = state.skills.find(x => x.id === l.subSkillId);
+        if (sub) sub.xp = Math.max(0, sub.xp - xp);
+        state.stats.questsDone = Math.max(0, (state.stats.questsDone || 0) - 1);
+      }
+      state.history = state.history.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showWeek(weekShown);
     }
 
     // ---------------- per-habit statistics
