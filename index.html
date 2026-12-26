@@ -3959,6 +3959,59 @@
       renderLog();
     }
 
+    // ينقص XP من البطل أو المهارة، وينزل المستوى لو لزم (عكس طريقة الزيادة)
+    function takeBackXp(target, amount, firstReq) {
+      if (!target || !amount) return;
+      let xp = (Number(target.xp) || 0) - amount;
+      let level = Number(target.level) || 1;
+      let req = Number(target.xpToNext) || level * firstReq;
+      while (xp < 0 && level > 1) {
+        level -= 1;
+        req = Math.max(firstReq, Math.round(req / 1.25));
+        xp += req;
+      }
+      target.level = level;
+      target.xp = Math.max(0, xp);
+      target.xpToNext = req;
+    }
+
+    // حذف Quest من السجل وإلغاء كل اللي اتحسب منه
+    function deleteLogQuest(id) {
+      const entry = state.history.find(l => l.id === id);
+      if (!entry) return false;
+      const question = state.settings.lang === 'ar'
+        ? `تحذف "${entry.title}" من السجل؟ الوقت والـ XP والذهب بتوعه هيتشالوا.`
+        : `Delete "${entry.title}" from your log? Its time, XP and gold will be removed.`;
+      if (!confirm(question)) return false;
+
+      const xp = Number(entry.xp) || 0;
+      takeBackXp(state.profile, xp, 100);
+      takeBackXp(state.skills.find(s => s.id === entry.skillId), xp, 60);
+      takeBackXp(state.skills.find(s => s.id === entry.subSkillId), xp, 60);
+      state.profile.gold = Math.max(0, +(state.profile.gold - (Number(entry.gold) || 0)).toFixed(2));
+      state.stats.questsDone = Math.max(0, (state.stats.questsDone || 0) - 1);
+      state.history = state.history.filter(l => l.id !== id);
+
+      // رجّع المهمة لقائمة المهام كأنها لسه ما خلصتش
+      const quest = state.quests.find(q => q.id === entry.questId);
+      if (quest && quest.completedDate === entry.date && !state.history.some(l => l.questId === quest.id && l.date === entry.date)) {
+        quest.completed = false;
+        delete quest.completedDate;
+      }
+
+      // لو السلسلة اتحسبت النهارده بسبب المهمة دي، ارجع فيها
+      const today = getTodayISO();
+      if (entry.date === today && state.profile.lastActiveDate === today && todayWorkedMinutes() < streakGoalHours() * 60) {
+        state.profile.streak = Math.max(0, (Number(state.profile.streak) || 0) - 1);
+        state.profile.lastActiveDate = state.profile.streak ? getYesterdayISO() : null;
+      }
+
+      saveState();
+      renderAll();
+      renderLog();
+      return true;
+    }
+
     function deleteFocusLog(id) {
       const entry = state.history.find(l => l.id === id);
       if (!entry || !confirm('Delete this focus session?')) return;
@@ -5795,6 +5848,7 @@
             <div class="flex items-center gap-2 shrink-0 font-mono text-[11px]">
               ${k === 'tracker' ? `<span class="text-violet-300 font-bold">Tracked</span>` : k === 'habit' ? `<span class="text-rose-400 font-bold">-${Math.abs(l.gold)}G</span>` : `<span class="text-emerald-400 font-bold">+${l.xp || 0} XP • +${l.gold || 0}G</span>`}
               ${k === 'quest' ? `<button type="button" onclick="openEditLogQuestModal('${l.id}')" title="Edit" class="p-1 rounded-md text-amber-300 hover:bg-amber-500/20 text-[11px]">✎</button>` : ''}
+              ${k === 'quest' ? `<button type="button" onclick="deleteLogQuest('${l.id}')" title="Delete" class="p-1 rounded-md text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 text-[11px]">✕</button>` : ''}
               ${k === 'habit' && l.habitId ? `<button type="button" onclick="deleteBadHabit('${l.habitId}')" title="Remove" class="p-1 rounded-md text-slate-400 hover:text-rose-300 text-[11px]">✕</button>` : ''}
               ${k === 'focus' ? `<button type="button" onclick="deleteFocusLog('${l.id}')" title="Delete" class="p-1 rounded-md text-slate-400 hover:text-rose-300 text-[11px]">✕</button>` : ''}
             </div>
@@ -6422,21 +6476,7 @@
       openModal('modal-week');
     }
     function removeWeekEntry(id) {
-      const l = state.history.find(x => x.id === id);
-      if (!l || !confirm(`Delete "${l.title}" from your log? Its time, XP and gold are removed.`)) return;
-      if (logKind(l) === 'focus') {
-        state.stats.focusMinutes = Math.max(0, (state.stats.focusMinutes || 0) - (Number(l.durationMinutes) || 0));
-      } else {
-        const xp = Number(l.xp) || 0;
-        adjustXpAndGoldDelta(-xp, -(Number(l.gold) || 0), l.skillId, l.skillId, xp, 0);
-        const sub = state.skills.find(x => x.id === l.subSkillId);
-        if (sub) sub.xp = Math.max(0, sub.xp - xp);
-        state.stats.questsDone = Math.max(0, (state.stats.questsDone || 0) - 1);
-      }
-      state.history = state.history.filter(x => x.id !== id);
-      saveState();
-      renderAll();
-      showWeek(weekShown);
+      if (deleteLogQuest(id)) showWeek(weekShown);
     }
 
     // ---------------- per-habit statistics
