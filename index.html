@@ -1193,66 +1193,44 @@
     <button id="nav-btn-6" title="Trackers" aria-label="Trackers" onclick="switchPage(6)" class="nav-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><span>Trackers</span></button>
   </nav>
 
+  <style>
+    .gs-card{position:relative;width:100%;max-width:360px;max-height:90vh;overflow-y:auto;text-align:center;padding:32px 24px 24px;border-radius:24px}
+    .gs-close{position:absolute;top:10px;right:16px;font-size:26px;line-height:1;color:#94a3b8}
+    .gs-close:hover{color:#fff}
+    .gs-icon{width:68px;height:68px;margin:0 auto 18px;border-radius:20px;display:flex;align-items:center;justify-content:center;color:#7dd3fc;background:rgba(14,165,233,.15);border:1px solid rgba(56,189,248,.35)}
+    .gs-title{font-size:20px;font-weight:800;color:#fff;margin-bottom:8px}
+    .gs-text{font-size:14px;line-height:1.7;color:#94a3b8;margin-bottom:22px}
+    .gs-google{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:13px 16px;border-radius:14px;background:#fff;color:#1e293b;font-size:14px;font-weight:700}
+    .gs-google:hover{background:#f1f5f9}
+    .gs-google.hidden{display:none}
+    .gs-account{padding:16px;margin-bottom:12px;border-radius:16px;background:rgba(16,185,129,.1);border:1px solid rgba(52,211,153,.3)}
+    .gs-email{font-size:14px;font-weight:700;color:#6ee7b7;word-break:break-all}
+    .gs-last{margin-top:8px;font-size:12px;color:#94a3b8}
+    .gs-out{width:100%;padding:11px;border-radius:14px;background:#1e293b;border:1px solid rgba(255,255,255,.1);color:#cbd5e1;font-size:13px;font-weight:700}
+    .gs-out:hover{background:#334155}
+  </style>
   <!-- Google Drive Cloud Sync Modal -->
   <div id="modal-google-sync" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
-    <div class="arcane-card rounded-2xl p-5 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-bold text-white flex items-center gap-2">
-          <span>☁️</span>
-          <span>Google Drive Sync</span>
-        </h3>
-        <button onclick="closeModal('modal-google-sync')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+    <div class="arcane-card gs-card">
+      <button onclick="closeModal('modal-google-sync')" aria-label="Close" class="gs-close">&times;</button>
+
+      <div class="gs-icon">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a5 5 0 1 1 .9-9.9A6 6 0 0 1 19.5 11a4 4 0 0 1-2 8z"/></svg>
       </div>
+      <h3 id="google-modal-title" class="gs-title"></h3>
+      <p id="google-modal-text" class="gs-text"></p>
 
-      <div class="space-y-4">
-        <div class="border-y border-white/10 py-3 text-xs space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="text-slate-400">Account Status:</span>
-            <span id="google-account-status" class="font-mono font-bold text-amber-300">Not Signed In</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-slate-400">Last Cloud Sync:</span>
-            <span id="google-last-sync" class="font-mono text-slate-300">Never</span>
-          </div>
+      <button type="button" id="google-signin-btn" onclick="signInWithGoogleDrive()" class="gs-google">
+        <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.700 7.200l7.6 5.9c4.400-4.100 6.9-10.100 6.9-17.600z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.200.8-4.6l-7.9-6.2C1 16.5 0 20.1 0 24s1 7.500 2.600 10.800l7.900-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.6-5.9c-2.100 1.400-4.900 2.300-8.300 2.300-6.3 0-11.6-4.200-13.500-9.900l-7.9 6.2C6.500 42.600 14.6 48 24 48z"/></svg>
+        <span id="google-signin-text"></span>
+      </button>
+
+      <div id="google-signed-box" class="hidden">
+        <div class="gs-account">
+          <div id="google-account-status" dir="ltr" class="gs-email"></div>
+          <div class="gs-last"><span id="google-last-label"></span> <span id="google-last-sync" class="font-mono text-slate-300"></span></div>
         </div>
-
-        <div>
-          <label for="input-google-client-id" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-            Google OAuth Web Client ID
-          </label>
-          <input
-            id="input-google-client-id"
-            type="text"
-            placeholder="xxxx.apps.googleusercontent.com"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400"
-          />
-          <p class="text-[11px] text-slate-400 mt-1">
-            Add <span class="font-mono text-slate-300">https://swiftkeypess2222-code.github.io</span> to Authorized JavaScript origins in Google Cloud Console.
-          </p>
-        </div>
-
-        <label class="flex items-center justify-between gap-3 border-b border-white/10 px-1 py-2.5 cursor-pointer">
-          <span class="text-xs font-semibold text-slate-200">Auto-save changes to Google Drive</span>
-          <input id="input-google-autosync" type="checkbox" class="w-4 h-4 accent-sky-400 rounded" />
-        </label>
-
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button type="button" onclick="signInWithGoogleDrive()" class="flex-1 py-2.5 px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all">
-            Sign In with Google
-          </button>
-          <button type="button" onclick="signOutGoogleDrive()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-all">
-            Sign Out
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/10">
-          <button type="button" onclick="pushStateToGoogleDrive(true)" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-300 text-xs font-bold transition-all">
-            ⬆ Save to Drive
-          </button>
-          <button type="button" onclick="pullStateFromGoogleDrive(true)" class="gold-glow-btn py-2.5 px-3 rounded-xl text-amber-300 text-xs font-bold transition-all">
-            ⬇ Load from Drive
-          </button>
-        </div>
+        <button type="button" id="google-signout-btn" onclick="signOutGoogleDrive()" class="gs-out"></button>
       </div>
     </div>
   </div>
@@ -1977,7 +1955,7 @@
     const GOOGLE_DRIVE_FILE_NAME = 'lifequest_rpg_save.json';
     const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
     // Optional: set your Google OAuth Web Client ID here or inside the Google Sync modal
-    const DEFAULT_GOOGLE_CLIENT_ID = '';
+    const DEFAULT_GOOGLE_CLIENT_ID = '632047654155-pmreu0fs7cqbtbsdi0sftl8p42crdjda.apps.googleusercontent.com';
 
     const LEGACY_STORAGE_KEYS = [
       'lifequest_rpg_v2_zero_start',
@@ -2316,6 +2294,7 @@
         if (!raw) return getZeroState();
         const parsed = JSON.parse(raw);
         const merged = normalizeState(parsed);
+        merged.updatedAt = Number(parsed.updatedAt) || 0;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
         } catch (e) {}
@@ -2337,6 +2316,15 @@
     let customDaysPanelOpen = state.statsTimeframe === 'custom';
     let isApplyingCloudState = false;
 
+    // البيانات نفسها من غير إعدادات الشاشة، عشان نعرف حصل تغيير حقيقي ولا لأ
+    function syncContent(s) {
+      const { updatedAt, settings, historyLogs, selectedStatId, ...data } = s;
+      return JSON.stringify(data);
+    }
+    let lastSyncContent = syncContent(state);
+    let cloudReady = false;   // مفيش رفع تلقائي قبل ما نقرأ الحفظ السحابي
+    let syncQueue = Promise.resolve();
+
     // Google Drive Sync state
     let googleSyncPrefs = {
       clientId: DEFAULT_GOOGLE_CLIENT_ID,
@@ -2353,8 +2341,10 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           googleSyncPrefs = {
-            clientId: (parsed.clientId || DEFAULT_GOOGLE_CLIENT_ID || '').trim(),
-            autoSync: parsed.autoSync !== false,
+            account: parsed.account || '',
+            base: parsed.base ?? null,
+            clientId: (DEFAULT_GOOGLE_CLIENT_ID || parsed.clientId || '').trim(),
+            autoSync: true,
             lastSync: parsed.lastSync || null
           };
         }
@@ -2368,31 +2358,23 @@
     }
 
     function updateGoogleSyncUi() {
-      const labelEl = document.getElementById('google-sync-status-label');
-      const statusEl = document.getElementById('google-account-status');
-      const lastSyncEl = document.getElementById('google-last-sync');
-      const clientInput = document.getElementById('input-google-client-id');
-      const autoSyncCheckbox = document.getElementById('input-google-autosync');
-
+      const $ = id => document.getElementById(id);
       const signedIn = Boolean(googleAccessToken && Date.now() < googleTokenExpiry);
-      if (labelEl) {
-        labelEl.textContent = signedIn ? 'Synced' : 'Log in';
-      }
-      if (statusEl) {
-        statusEl.textContent = signedIn ? 'Connected to Google Drive' : 'Not Signed In';
-        statusEl.className = signedIn
-          ? 'font-mono font-bold text-emerald-400'
-          : 'font-mono font-bold text-amber-300';
-      }
-      if (lastSyncEl) {
-        lastSyncEl.textContent = googleSyncPrefs.lastSync || 'Never';
-      }
-      if (clientInput && document.activeElement !== clientInput) {
-        clientInput.value = googleSyncPrefs.clientId || '';
-      }
-      if (autoSyncCheckbox) {
-        autoSyncCheckbox.checked = Boolean(googleSyncPrefs.autoSync);
-      }
+      const ar = state.settings.lang === 'ar';
+      const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+
+      set('google-sync-status-label', signedIn ? 'Synced' : 'Log in');
+      set('google-modal-title', signedIn ? (ar ? 'المزامنة شغالة' : 'Sync is on') : (ar ? 'احفظ تقدمك' : 'Save your progress'));
+      set('google-modal-text', signedIn
+        ? (ar ? 'أي تغيير بيتحفظ لوحده على حسابك.' : 'Every change is saved to your account automatically.')
+        : (ar ? 'سجّل بحساب جوجل وافتح تقدمك من أي جهاز.' : 'Sign in with Google and open your progress on any device.'));
+      set('google-signin-text', ar ? 'المتابعة باستخدام Google' : 'Continue with Google');
+      set('google-signout-btn', ar ? 'تسجيل الخروج' : 'Sign out');
+      set('google-account-status', googleSyncPrefs.account || 'Google Drive');
+      set('google-last-label', ar ? 'آخر مزامنة:' : 'Last sync:');
+      set('google-last-sync', googleSyncPrefs.lastSync || '—');
+      if ($('google-signin-btn')) $('google-signin-btn').classList.toggle('hidden', signedIn);
+      if ($('google-signed-box')) $('google-signed-box').classList.toggle('hidden', !signedIn);
     }
 
     function openGoogleSyncModal() {
@@ -2404,7 +2386,7 @@
       const clientInput = document.getElementById('input-google-client-id');
       const autoSyncCheckbox = document.getElementById('input-google-autosync');
       if (clientInput) {
-        googleSyncPrefs.clientId = clientInput.value.trim();
+        googleSyncPrefs.clientId = DEFAULT_GOOGLE_CLIENT_ID || clientInput.value.trim();
       }
       if (autoSyncCheckbox) {
         googleSyncPrefs.autoSync = Boolean(autoSyncCheckbox.checked);
@@ -2439,20 +2421,18 @@
         }
       });
 
-      tokenClient.requestAccessToken({ prompt: interactive ? 'consent' : '' });
+      tokenClient.requestAccessToken({ prompt: '', hint: googleSyncPrefs.account || '' });
     }
 
     function signInWithGoogleDrive() {
-      requestGoogleAccessToken(() => {
-        showToast('Connected to Google Drive', 'Checking your cloud save...', 'emerald');
-        pullStateFromGoogleDrive(false);
-      }, true);
+      requestGoogleAccessToken(() => syncWithDrive(true), true);
     }
 
     function signOutGoogleDrive() {
       const tokenToRevoke = googleAccessToken;
       googleAccessToken = null;
       googleTokenExpiry = 0;
+      cloudReady = false;
       if (tokenToRevoke && window.google && window.google.accounts && window.google.accounts.oauth2) {
         try {
           window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
@@ -2488,6 +2468,7 @@
       }
 
       try {
+        if (!state.updatedAt) state.updatedAt = Date.now();
         const existingId = await findDriveSaveFileId();
         const payload = JSON.stringify(state);
 
@@ -2523,12 +2504,14 @@
           if (!res.ok) throw new Error(`Drive create failed (${res.status})`);
         }
 
+        googleSyncPrefs.base = Number(state.updatedAt) || 0;
         googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         saveGoogleSyncPrefs();
         updateGoogleSyncUi();
         if (showFeedback) {
           showToast('Saved to Google Drive', 'Your progress is backed up to the cloud.', 'emerald');
         }
+        return true;
       } catch (err) {
         if (showFeedback) {
           showToast('Google Drive Sync Failed', err.message || 'Check your connection or permissions.', 'rose');
@@ -2561,6 +2544,8 @@
 
         const cloudText = await res.text();
         window.applyGoogleCloudState(cloudText);
+        googleSyncPrefs.base = Number(state.updatedAt) || 0;
+        cloudReady = true;
         googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         saveGoogleSyncPrefs();
         updateGoogleSyncUi();
@@ -2574,14 +2559,82 @@
       }
     }
 
+    async function driveGet(url) {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${googleAccessToken}` } });
+      if (!res.ok) throw new Error(`Drive request failed (${res.status})`);
+      return res.json();
+    }
+
+    // مزامنة آمنة: لو الحفظ السحابي اتغير من جهاز تاني نحمله، ولو التغيير هنا بس نرفعه
+    function syncWithDrive(showFeedback = false) {
+      syncQueue = syncQueue.then(() => runDriveSync(showFeedback));
+      return syncQueue;
+    }
+
+    async function runDriveSync(showFeedback) {
+      if (!googleAccessToken || Date.now() >= googleTokenExpiry) return;
+      try {
+        const about = await driveGet('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
+        const email = (about.user && about.user.emailAddress) || '';
+        const previous = googleSyncPrefs.account || '';
+        const firstTime = previous !== email || googleSyncPrefs.base == null;
+        const fileId = await findDriveSaveFileId();
+        const cloud = fileId ? await driveGet(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`) : null;
+        const hasLocal = state.history.length > 0 || state.quests.length > 0;
+        const ar = state.settings.lang === 'ar';
+        const cloudTime = cloud ? Number(cloud.updatedAt) || 0 : 0;
+
+        let action = 'none';
+        if (!cloud) {
+          action = 'push';
+          if (previous && previous !== email && hasLocal && !confirm(ar
+              ? `الحساب ${email} لسه مفيهوش حفظ. ترفع عليه بيانات الحساب ${previous} اللي على الجهاز ده؟`
+              : `${email} has no save yet. Upload the data of ${previous} from this device to it?`)) {
+            signOutGoogleDrive();
+            return;
+          }
+        } else if (firstTime) {
+          action = 'pull';
+          if (hasLocal && !confirm(ar
+              ? `لقينا حفظ على الحساب ${email}.\nموافق = حمّل الحفظ ده على الجهاز.\nإلغاء = امسح الحفظ السحابي وارفع بيانات الجهاز مكانه.`
+              : `Found a save on ${email}.\nOK = load it on this device.\nCancel = replace the cloud save with this device's data.`)) {
+            action = 'push';
+          }
+        } else if (cloudTime !== googleSyncPrefs.base) {
+          action = 'pull';
+        } else if ((Number(state.updatedAt) || 0) !== googleSyncPrefs.base) {
+          action = 'push';
+        }
+
+        if (action === 'pull') {
+          // نسخة احتياطية من بيانات الجهاز قبل الاستبدال
+          localStorage.setItem(STORAGE_KEY + '_backup', JSON.stringify(state));
+          window.applyGoogleCloudState(JSON.stringify(cloud));
+          googleSyncPrefs.base = cloudTime;
+          googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        googleSyncPrefs.account = email;
+        if (action === 'push' && !(await pushStateToGoogleDrive(false))) throw new Error('Upload failed');
+        cloudReady = true;
+        saveGoogleSyncPrefs();
+        updateGoogleSyncUi();
+        if (showFeedback) showToast('Synced with Google Drive', email, 'emerald');
+      } catch (err) {
+        if (showFeedback) showToast('Google Drive Sync Failed', err.message || 'Please try again.', 'rose');
+      }
+    }
+
     function scheduleAutoGoogleSync() {
-      if (!googleSyncPrefs.autoSync || isApplyingCloudState) return;
+      if (!cloudReady || !googleSyncPrefs.autoSync || isApplyingCloudState) return;
       if (!googleAccessToken || Date.now() >= googleTokenExpiry) return;
       clearTimeout(googleAutoSyncTimer);
-      googleAutoSyncTimer = setTimeout(() => {
-        pushStateToGoogleDrive(false);
-      }, 1200);
+      googleAutoSyncTimer = setTimeout(() => syncWithDrive(false), 1200);
     }
+
+    // لما ترجع للصفحة، هات آخر تحديث من الأجهزة التانية
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && cloudReady && googleSyncPrefs.autoSync) syncWithDrive(false);
+    });
 
     let focusPresetMinutes = state.settings?.focusMinutesSelected || 25;
     let focusSecondsRemaining = focusPresetMinutes * 60;
@@ -2662,8 +2715,11 @@
         if (!parsed || typeof parsed !== 'object') return;
         isApplyingCloudState = true;
         state = normalizeState(parsed);
+        state.updatedAt = Number(parsed.updatedAt) || 0;
+        lastSyncContent = syncContent(state);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderAll();
+        switchPage(currentPage);
       } catch (e) {} finally {
         isApplyingCloudState = false;
       }
@@ -2679,6 +2735,9 @@
         state.settings.historyDateFilter = currentHistoryDateFilter;
         state.settings.focusMinutesSelected = focusPresetMinutes;
         state.settings.customDaysCount = state.customDaysCount || 14;
+        const content = syncContent(state);
+        if (!isApplyingCloudState && content !== lastSyncContent) state.updatedAt = Date.now();
+        lastSyncContent = content;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
         console.error('Failed to save state:', e);
