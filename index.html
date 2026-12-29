@@ -2153,6 +2153,7 @@
         const dur = (kind === 'Bad Habit' || kind === 'Tracker') ? 0 : Number(item.durationMinutes) || (kind === 'Focus' ? (parseInt((item.title || '').match(/(\d+)\s*m/), 10) || 25) : (Number(item.duration) || 30));
 
         return {
+          ...item,
           id: item.id || ('hist_' + idx + '_' + Date.now()),
           date: item.date || getTodayISO(),
           time: item.time || '',
@@ -2188,6 +2189,7 @@
       const rClaimed = Number(st.rewardsClaimed ?? parsed.rewardsClaimed ?? 0) || 0;
 
       const normalizedQuests = Array.isArray(parsed.quests) ? parsed.quests.map((q, idx) => ({
+        ...q,
         id: q.id || ('quest_' + idx + '_' + Date.now()),
         title: q.title || 'Quest',
         type: q.type || 'daily',
@@ -2202,6 +2204,7 @@
       })) : [];
 
       const normalizedHabits = Array.isArray(parsed.badHabits) ? parsed.badHabits.map((h, idx) => ({
+        ...h,
         id: h.id || ('habit_' + idx + '_' + Date.now()),
         title: h.title || 'Bad Habit',
         icon: h.icon || '💀',
@@ -2210,6 +2213,7 @@
       })) : [];
 
       const normalizedRewards = Array.isArray(parsed.rewards) ? parsed.rewards.map((r, idx) => ({
+        ...r,
         id: r.id || ('rew_' + idx + '_' + Date.now()),
         title: r.title || 'Reward',
         icon: r.icon || '🎁',
@@ -2218,6 +2222,7 @@
 
       const normalizedSkills = Array.isArray(parsed.skills) && parsed.skills.length
         ? parsed.skills.map((s, idx) => ({
+            ...s,
             id: s.id || ('skill_' + idx + '_' + Date.now()),
             name: s.name || 'Skill',
             icon: s.icon || '⚡',
@@ -2319,7 +2324,8 @@
     // البيانات نفسها من غير إعدادات الشاشة، عشان نعرف حصل تغيير حقيقي ولا لأ
     function syncContent(s) {
       const { updatedAt, settings, historyLogs, selectedStatId, ...data } = s;
-      return JSON.stringify(data);
+      const { activePage, questFilter, historyDateFilter, focusMinutesSelected, ...prefs } = settings || {};
+      return JSON.stringify([data, prefs]);
     }
     let lastSyncContent = syncContent(state);
     let cloudReady = false;   // مفيش رفع تلقائي قبل ما نقرأ الحفظ السحابي
@@ -2343,6 +2349,7 @@
           googleSyncPrefs = {
             account: parsed.account || '',
             base: parsed.base ?? null,
+            v: parsed.v || 0,
             clientId: (DEFAULT_GOOGLE_CLIENT_ID || parsed.clientId || '').trim(),
             autoSync: true,
             lastSync: parsed.lastSync || null
@@ -2413,6 +2420,7 @@
           if (tokenResponse && tokenResponse.access_token) {
             googleAccessToken = tokenResponse.access_token;
             googleTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3599) * 1000) - 10000;
+            localStorage.setItem(GOOGLE_TOKEN_KEY, JSON.stringify({ token: googleAccessToken, expiry: googleTokenExpiry }));
             updateGoogleSyncUi();
             if (typeof onSuccess === 'function') onSuccess();
           } else if (interactive) {
@@ -2433,6 +2441,7 @@
       googleAccessToken = null;
       googleTokenExpiry = 0;
       cloudReady = false;
+      localStorage.removeItem(GOOGLE_TOKEN_KEY);
       if (tokenToRevoke && window.google && window.google.accounts && window.google.accounts.oauth2) {
         try {
           window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
@@ -2559,10 +2568,119 @@
       }
     }
 
+    const openNoteImages = () => new Promise((ok, no) => {
+      const q = indexedDB.open('lq_notes_img', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('i');
+      q.onsuccess = () => ok(q.result);
+      q.onerror = () => no(q.error);
+    });
+    const noteImage = (db, mode, fn) => new Promise((ok, no) => {
+      const t = db.transaction('i', mode), q = fn(t.objectStore('i'));
+      t.oncomplete = () => ok(q.result);
+      t.onerror = () => no(t.error);
+    });
+
+    // الصور متخزنة برا ملف الحفظ، فكل صورة بتترفع ملف لوحدها
+    async function syncNoteImages() {
+      const keys = [...new Set(JSON.stringify(state).match(/img\d{12,}[a-z0-9]*/g) || [])];
+      if (!keys.length) return;
+      const auth = { Authorization: `Bearer ${googleAccessToken}` };
+      const remote = new Map();
+      let page = '';
+      do {
+        const list = await driveGet('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name)' + (page ? `&pageToken=${page}` : ''));
+        (list.files || []).forEach(f => remote.set(f.name, f.id));
+        page = list.nextPageToken || '';
+      } while (page);
+
+      const db = await openNoteImages();
+      for (const key of keys) {
+        const local = await noteImage(db, 'readonly', st => st.get(key));
+        if (local && !remote.has(key)) {
+          const boundary = 'lq_img_' + Date.now();
+          const body = new Blob([
+            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: key, parents: ['appDataFolder'] })}\r\n`,
+            `--${boundary}\r\nContent-Type: ${local.type || 'image/jpeg'}\r\n\r\n`, local, `\r\n--${boundary}--`
+          ]);
+          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+            method: 'POST', headers: { ...auth, 'Content-Type': `multipart/related; boundary=${boundary}` }, body
+          });
+          if (!res.ok) throw new Error(`Image upload failed (${res.status})`);
+        } else if (!local && remote.has(key)) {
+          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${remote.get(key)}?alt=media`, { headers: auth });
+          if (!res.ok) throw new Error(`Image download failed (${res.status})`);
+          const blob = await res.blob();
+          await noteImage(db, 'readwrite', st => st.put(blob, key));
+          document.querySelectorAll(`img[data-img="${key}"]`).forEach(i => { i.src = URL.createObjectURL(blob); });
+        }
+      }
+    }
+
+    // الدخول بيفضل شغال بعد الريفريش لحد ما تصريح جوجل يخلص (حوالي ساعة)
+    const GOOGLE_TOKEN_KEY = 'lifequest_rpg_google_token';
+    window.addEventListener('load', () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(GOOGLE_TOKEN_KEY) || 'null');
+        if (saved && Date.now() < saved.expiry) {
+          googleAccessToken = saved.token;
+          googleTokenExpiry = saved.expiry;
+          updateGoogleSyncUi();
+          syncWithDrive(false);
+        }
+      } catch (e) {}
+    });
+
     async function driveGet(url) {
       const res = await fetch(url, { headers: { Authorization: `Bearer ${googleAccessToken}` } });
       if (!res.ok) throw new Error(`Drive request failed (${res.status})`);
       return res.json();
+    }
+
+    // a = الحفظ السحابي، b = الجهاز، def = القيمة الافتراضية
+    function mergeData(a, b, def) {
+      const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+      if (a === undefined || a === null || a === '') return b;
+      if (b === undefined || b === null || b === '') return a;
+      if (same(a, b)) return a;
+      if (def !== undefined && same(a, def) && !Array.isArray(a)) return b;
+      if (def !== undefined && same(b, def) && !Array.isArray(b)) return a;
+
+      if (Array.isArray(a) && Array.isArray(b)) {
+        const keyOf = x => x && typeof x === 'object' ? (x.id ?? x.name ?? JSON.stringify(x)) : JSON.stringify(x);
+        const out = new Map(a.map(x => [keyOf(x), x]));
+        b.forEach(y => {
+          const k = keyOf(y), x = out.get(k);
+          if (x === undefined) return out.set(k, y);
+          // صفحتين نوتس بنفس الاسم وكلام مختلف: نحتفظ بالاتنين
+          if (x && x.html && y.html && x.html !== y.html) {
+            if (![...out.values()].some(v => v.html === y.html)) out.set(k + ' (2)', { ...y, name: y.name + ' (2)' });
+            return;
+          }
+          out.set(k, mergeData(x, y, Array.isArray(def) ? def.find(d => keyOf(d) === k) : undefined));
+        });
+        return [...out.values()];
+      }
+
+      if (typeof a === 'object' && typeof b === 'object') {
+        const out = {};
+        new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { out[k] = mergeData(a[k], b[k], def ? def[k] : undefined); });
+        // المستوى والـ XP لازم ييجوا من نفس الناحية
+        if ('level' in out && 'xp' in out) {
+          const top = (a.level - b.level || a.xp - b.xp) >= 0 ? a : b;
+          out.level = top.level; out.xp = top.xp; out.xpToNext = top.xpToNext;
+        }
+        // الستريك من آخر جهاز اشتغلت عليه
+        if ('streak' in out && 'lastActiveDate' in out) {
+          const da = a.lastActiveDate || '', db = b.lastActiveDate || '';
+          const top = da > db ? a : db > da ? b : (a.streak >= b.streak ? a : b);
+          out.streak = top.streak; out.lastActiveDate = top.lastActiveDate;
+        }
+        return out;
+      }
+
+      if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
+      if (typeof a === 'boolean' && typeof b === 'boolean') return a || b;
+      return a;
     }
 
     // مزامنة آمنة: لو الحفظ السحابي اتغير من جهاز تاني نحمله، ولو التغيير هنا بس نرفعه
@@ -2577,32 +2695,38 @@
         const about = await driveGet('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
         const email = (about.user && about.user.emailAddress) || '';
         const previous = googleSyncPrefs.account || '';
-        const firstTime = previous !== email || googleSyncPrefs.base == null;
+        const firstTime = previous !== email || googleSyncPrefs.base == null || googleSyncPrefs.v !== 2;
         const fileId = await findDriveSaveFileId();
         const cloud = fileId ? await driveGet(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`) : null;
-        const hasLocal = state.history.length > 0 || state.quests.length > 0;
+        const st = state.settings;
+        const hasLocal = state.history.length > 0 || state.quests.length > 0 || state.customStats.length > 0 ||
+          (st.goals || []).length > 0 || (st.notePages || []).some(p => p.html) || Object.keys(state.trackerData).length > 0;
         const ar = state.settings.lang === 'ar';
         const cloudTime = cloud ? Number(cloud.updatedAt) || 0 : 0;
 
+        const localChanged = (Number(state.updatedAt) || 0) !== googleSyncPrefs.base;
+        const otherAccount = previous && previous !== email;
         let action = 'none';
         if (!cloud) {
           action = 'push';
-          if (previous && previous !== email && hasLocal && !confirm(ar
-              ? `الحساب ${email} لسه مفيهوش حفظ. ترفع عليه بيانات الحساب ${previous} اللي على الجهاز ده؟`
-              : `${email} has no save yet. Upload the data of ${previous} from this device to it?`)) {
-            signOutGoogleDrive();
-            return;
-          }
-        } else if (firstTime) {
-          action = 'pull';
-          if (hasLocal && !confirm(ar
-              ? `لقينا حفظ على الحساب ${email}.\nموافق = حمّل الحفظ ده على الجهاز.\nإلغاء = امسح الحفظ السحابي وارفع بيانات الجهاز مكانه.`
-              : `Found a save on ${email}.\nOK = load it on this device.\nCancel = replace the cloud save with this device's data.`)) {
-            action = 'push';
-          }
+        } else if (otherAccount || !hasLocal) {
+          action = firstTime || cloudTime !== googleSyncPrefs.base ? 'pull' : (localChanged ? 'push' : 'none');
+        } else if (firstTime || (cloudTime !== googleSyncPrefs.base && localChanged)) {
+          action = 'merge';
         } else if (cloudTime !== googleSyncPrefs.base) {
           action = 'pull';
-        } else if ((Number(state.updatedAt) || 0) !== googleSyncPrefs.base) {
+        } else if (localChanged) {
+          action = 'push';
+        }
+
+        if (action === 'merge') {
+          // دمج الاتنين من غير ما نسأل ومن غير ما نضيع حاجة
+          localStorage.setItem(STORAGE_KEY + '_backup', JSON.stringify(state));
+          const merged = mergeData(cloud, state, getZeroState());
+          ['activePage', 'questFilter', 'historyDateFilter', 'focusMinutesSelected'].forEach(k => { if (merged.settings && state.settings[k] !== undefined) merged.settings[k] = state.settings[k]; });
+          merged.historyLogs = merged.history;
+          merged.updatedAt = Date.now();
+          window.applyGoogleCloudState(JSON.stringify(merged));
           action = 'push';
         }
 
@@ -2614,9 +2738,11 @@
           googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         }
         googleSyncPrefs.account = email;
+        googleSyncPrefs.v = 2;
         if (action === 'push' && !(await pushStateToGoogleDrive(false))) throw new Error('Upload failed');
         cloudReady = true;
         saveGoogleSyncPrefs();
+        await syncNoteImages();
         updateGoogleSyncUi();
         if (showFeedback) showToast('Synced with Google Drive', email, 'emerald');
       } catch (err) {
