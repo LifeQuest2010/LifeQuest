@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#07090f" />
   <title>LifeQuest RPG</title>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Tajawal:wght@400;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet" />
@@ -721,7 +721,7 @@
         </div>
 
         <div class="col-span-2 sm:col-auto flex items-center justify-end gap-2">
-          <button id="google-sync-btn" onclick="openGoogleSyncModal()" title="Sync with Google Drive across devices" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all">
+          <button id="google-sync-btn" onclick="openGoogleSyncModal()" title="Sync across devices" class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 sm:py-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 text-xs sm:text-sm font-bold flex items-center gap-2 transition-all">
             <span id="google-sync-status-label">Log in</span>
           </button>
 
@@ -1209,7 +1209,7 @@
     .gs-out{width:100%;padding:11px;border-radius:14px;background:#1e293b;border:1px solid rgba(255,255,255,.1);color:#cbd5e1;font-size:13px;font-weight:700}
     .gs-out:hover{background:#334155}
   </style>
-  <!-- Google Drive Cloud Sync Modal -->
+  <!-- Cloud Sync Modal -->
   <div id="modal-google-sync" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
     <div class="arcane-card gs-card">
       <button onclick="closeModal('modal-google-sync')" aria-label="Close" class="gs-close">&times;</button>
@@ -1220,7 +1220,7 @@
       <h3 id="google-modal-title" class="gs-title"></h3>
       <p id="google-modal-text" class="gs-text"></p>
 
-      <button type="button" id="google-signin-btn" onclick="signInWithGoogleDrive()" class="gs-google">
+      <button type="button" id="google-signin-btn" onclick="signInWithGoogle()" class="gs-google">
         <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.700 7.200l7.6 5.9c4.400-4.100 6.9-10.100 6.9-17.600z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.200.8-4.6l-7.9-6.2C1 16.5 0 20.1 0 24s1 7.500 2.600 10.800l7.900-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.6-5.9c-2.100 1.400-4.900 2.300-8.300 2.300-6.3 0-11.6-4.200-13.500-9.900l-7.9 6.2C6.500 42.600 14.6 48 24 48z"/></svg>
         <span id="google-signin-text"></span>
       </button>
@@ -1230,7 +1230,7 @@
           <div id="google-account-status" dir="ltr" class="gs-email"></div>
           <div class="gs-last"><span id="google-last-label"></span> <span id="google-last-sync" class="font-mono text-slate-300"></span></div>
         </div>
-        <button type="button" id="google-signout-btn" onclick="signOutGoogleDrive()" class="gs-out"></button>
+        <button type="button" id="google-signout-btn" onclick="signOutCloud()" class="gs-out"></button>
       </div>
     </div>
   </div>
@@ -1952,10 +1952,8 @@
   <script>
     const STORAGE_KEY = 'lifequest_rpg_v2_zero_start';
     const GOOGLE_SYNC_PREFS_KEY = 'lifequest_rpg_google_sync_v1';
-    const GOOGLE_DRIVE_FILE_NAME = 'lifequest_rpg_save.json';
-    const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-    // Optional: set your Google OAuth Web Client ID here or inside the Google Sync modal
-    const DEFAULT_GOOGLE_CLIENT_ID = '632047654155-pmreu0fs7cqbtbsdi0sftl8p42crdjda.apps.googleusercontent.com';
+    const SUPABASE_URL = 'https://xfunulwpsxkdqsvnjzkf.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_V04R5IF9Gg_NNW3AXn6XJQ_C-5PCeRD';   // مفتاح عام، الحماية من قواعد RLS
 
     const LEGACY_STORAGE_KEYS = [
       'lifequest_rpg_v2_zero_start',
@@ -2331,14 +2329,13 @@
     let cloudReady = false;   // مفيش رفع تلقائي قبل ما نقرأ الحفظ السحابي
     let syncQueue = Promise.resolve();
 
-    // Google Drive Sync state
+    // Cloud sync state
     let googleSyncPrefs = {
-      clientId: DEFAULT_GOOGLE_CLIENT_ID,
       autoSync: true,
       lastSync: null
     };
-    let googleAccessToken = null;
-    let googleTokenExpiry = 0;
+    let sb = null;            // Supabase client
+    let cloudUser = null;     // المستخدم المسجل
     let googleAutoSyncTimer = null;
 
     function loadGoogleSyncPrefs() {
@@ -2350,7 +2347,6 @@
             account: parsed.account || '',
             base: parsed.base ?? null,
             v: parsed.v || 0,
-            clientId: (DEFAULT_GOOGLE_CLIENT_ID || parsed.clientId || '').trim(),
             autoSync: true,
             lastSync: parsed.lastSync || null
           };
@@ -2366,7 +2362,7 @@
 
     function updateGoogleSyncUi() {
       const $ = id => document.getElementById(id);
-      const signedIn = Boolean(googleAccessToken && Date.now() < googleTokenExpiry);
+      const signedIn = Boolean(cloudUser);
       const ar = state.settings.lang === 'ar';
       const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
 
@@ -2377,7 +2373,7 @@
         : (ar ? 'سجّل بحساب جوجل وافتح تقدمك من أي جهاز.' : 'Sign in with Google and open your progress on any device.'));
       set('google-signin-text', ar ? 'المتابعة باستخدام Google' : 'Continue with Google');
       set('google-signout-btn', ar ? 'تسجيل الخروج' : 'Sign out');
-      set('google-account-status', googleSyncPrefs.account || 'Google Drive');
+      set('google-account-status', googleSyncPrefs.account || '');
       set('google-last-label', ar ? 'آخر مزامنة:' : 'Last sync:');
       set('google-last-sync', googleSyncPrefs.lastSync || '—');
       if ($('google-signin-btn')) $('google-signin-btn').classList.toggle('hidden', signedIn);
@@ -2389,183 +2385,53 @@
       openModal('modal-google-sync');
     }
 
-    function persistGoogleModalSettings() {
-      const clientInput = document.getElementById('input-google-client-id');
-      const autoSyncCheckbox = document.getElementById('input-google-autosync');
-      if (clientInput) {
-        googleSyncPrefs.clientId = DEFAULT_GOOGLE_CLIENT_ID || clientInput.value.trim();
-      }
-      if (autoSyncCheckbox) {
-        googleSyncPrefs.autoSync = Boolean(autoSyncCheckbox.checked);
-      }
-      saveGoogleSyncPrefs();
-    }
-
-    function requestGoogleAccessToken(onSuccess, interactive = true) {
-      persistGoogleModalSettings();
-      const clientId = googleSyncPrefs.clientId;
-      if (!clientId) {
-        showToast('Add your Google OAuth Client ID first', 'See the Google Sync setup guide for steps.', 'rose');
-        return;
-      }
-      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-        showToast('Google sign-in script is still loading', 'Please wait a moment and try again.', 'rose');
-        return;
-      }
-
-      const tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: GOOGLE_DRIVE_SCOPE,
-        callback: (tokenResponse) => {
-          if (tokenResponse && tokenResponse.access_token) {
-            googleAccessToken = tokenResponse.access_token;
-            googleTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3599) * 1000) - 10000;
-            localStorage.setItem(GOOGLE_TOKEN_KEY, JSON.stringify({ token: googleAccessToken, expiry: googleTokenExpiry }));
-            updateGoogleSyncUi();
-            if (typeof onSuccess === 'function') onSuccess();
-          } else if (interactive) {
-            showToast('Google Sign-In Cancelled', '', 'rose');
-          }
-        }
+    async function signInWithGoogle() {
+      if (!sb) return showToast('Sign-in is still loading', 'Check your connection and try again.', 'rose');
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: location.origin + location.pathname }
       });
-
-      tokenClient.requestAccessToken({ prompt: '', hint: googleSyncPrefs.account || '' });
+      if (error) showToast('Sign-In Failed', error.message, 'rose');
     }
 
-    function signInWithGoogleDrive() {
-      requestGoogleAccessToken(() => syncWithDrive(true), true);
-    }
-
-    function signOutGoogleDrive() {
-      const tokenToRevoke = googleAccessToken;
-      googleAccessToken = null;
-      googleTokenExpiry = 0;
+    async function signOutCloud() {
       cloudReady = false;
-      localStorage.removeItem(GOOGLE_TOKEN_KEY);
-      if (tokenToRevoke && window.google && window.google.accounts && window.google.accounts.oauth2) {
-        try {
-          window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
-        } catch (e) {}
-      }
+      cloudUser = null;
+      clearTimeout(googleAutoSyncTimer);
       updateGoogleSyncUi();
-      showToast('Signed out of Google Drive', '', 'indigo');
+      if (sb) await sb.auth.signOut({ scope: 'local' });
+      showToast('Signed out', '', 'indigo');
     }
 
-    async function findDriveSaveFileId() {
-      const params = new URLSearchParams({
-        spaces: 'appDataFolder',
-        fields: 'files(id, name, modifiedTime)',
-        q: `name = '${GOOGLE_DRIVE_FILE_NAME}' and trashed = false`
-      });
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${googleAccessToken}` }
-      });
-      if (!res.ok) {
-        throw new Error(`Drive list failed (${res.status})`);
-      }
-      const data = await res.json();
-      return Array.isArray(data.files) && data.files.length > 0 ? data.files[0].id : null;
-    }
-
-    async function pushStateToGoogleDrive(showFeedback = true) {
-      persistGoogleModalSettings();
-      if (!googleAccessToken || Date.now() >= googleTokenExpiry) {
-        if (showFeedback) {
-          requestGoogleAccessToken(() => pushStateToGoogleDrive(true), true);
-        }
-        return;
-      }
-
-      try {
-        if (!state.updatedAt) state.updatedAt = Date.now();
-        const existingId = await findDriveSaveFileId();
-        const payload = JSON.stringify(state);
-
-        if (existingId) {
-          const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${googleAccessToken}`,
-              'Content-Type': 'application/json'
-            },
-            body: payload
-          });
-          if (!res.ok) throw new Error(`Drive update failed (${res.status})`);
-        } else {
-          const boundary = 'lifequest_boundary_' + Date.now();
-          const metadata = JSON.stringify({
-            name: GOOGLE_DRIVE_FILE_NAME,
-            parents: ['appDataFolder']
-          });
-          const multipartBody =
-            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n` +
-            `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n` +
-            `--${boundary}--`;
-
-          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${googleAccessToken}`,
-              'Content-Type': `multipart/related; boundary=${boundary}`
-            },
-            body: multipartBody
-          });
-          if (!res.ok) throw new Error(`Drive create failed (${res.status})`);
-        }
-
-        googleSyncPrefs.base = Number(state.updatedAt) || 0;
-        googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        saveGoogleSyncPrefs();
+    // الجلسة بتتحفظ، فالمستخدم بيسجل مرة واحدة بس
+    window.addEventListener('load', () => {
+      if (!window.supabase) return;
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
+      sb.auth.onAuthStateChange((event, session) => {
+        const user = session ? session.user : null;
+        const isNew = user && (!cloudUser || cloudUser.id !== user.id);
+        cloudUser = user;
+        if (!user) cloudReady = false;
         updateGoogleSyncUi();
-        if (showFeedback) {
-          showToast('Saved to Google Drive', 'Your progress is backed up to the cloud.', 'emerald');
-        }
-        return true;
-      } catch (err) {
-        if (showFeedback) {
-          showToast('Google Drive Sync Failed', err.message || 'Check your connection or permissions.', 'rose');
-        }
-      }
+        // مينفعش ننادي Supabase من جوه الـ callback مباشرة
+        if (isNew) setTimeout(() => syncWithCloud(false), 0);
+      });
+    });
+
+    async function fetchCloudSave() {
+      const { data, error } = await sb.from('user_saves').select('data').eq('user_id', cloudUser.id).maybeSingle();
+      if (error) throw error;
+      return data ? data.data : null;
     }
 
-    async function pullStateFromGoogleDrive(showFeedback = true) {
-      persistGoogleModalSettings();
-      if (!googleAccessToken || Date.now() >= googleTokenExpiry) {
-        if (showFeedback) {
-          requestGoogleAccessToken(() => pullStateFromGoogleDrive(true), true);
-        }
-        return;
-      }
-
-      try {
-        const fileId = await findDriveSaveFileId();
-        if (!fileId) {
-          if (showFeedback) {
-            showToast('No Cloud Save Found Yet', 'Click "Save to Drive" first to upload your data.', 'indigo');
-          }
-          return;
-        }
-
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-          headers: { Authorization: `Bearer ${googleAccessToken}` }
-        });
-        if (!res.ok) throw new Error(`Drive download failed (${res.status})`);
-
-        const cloudText = await res.text();
-        window.applyGoogleCloudState(cloudText);
-        googleSyncPrefs.base = Number(state.updatedAt) || 0;
-        cloudReady = true;
-        googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        saveGoogleSyncPrefs();
-        updateGoogleSyncUi();
-        if (showFeedback) {
-          showToast('Loaded from Google Drive', 'Your quests, XP, gold & history are up to date.', 'emerald');
-        }
-      } catch (err) {
-        if (showFeedback) {
-          showToast('Failed to Load from Drive', err.message || 'Please try again.', 'rose');
-        }
-      }
+    async function pushCloudSave() {
+      if (!state.updatedAt) state.updatedAt = Date.now();
+      const sent = Number(state.updatedAt);
+      const { error } = await sb.from('user_saves')
+        .upsert({ user_id: cloudUser.id, data: state, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      googleSyncPrefs.base = sent;
+      googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
     const openNoteImages = () => new Promise((ok, no) => {
@@ -2584,56 +2450,28 @@
     async function syncNoteImages() {
       const keys = [...new Set(JSON.stringify(state).match(/img\d{12,}[a-z0-9]*/g) || [])];
       if (!keys.length) return;
-      const auth = { Authorization: `Bearer ${googleAccessToken}` };
-      const remote = new Map();
-      let page = '';
-      do {
-        const list = await driveGet('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name)' + (page ? `&pageToken=${page}` : ''));
-        (list.files || []).forEach(f => remote.set(f.name, f.id));
-        page = list.nextPageToken || '';
-      } while (page);
-
+      const bucket = sb.storage.from('note-images');
+      const remote = new Set();
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await bucket.list(cloudUser.id, { limit: 1000, offset });
+        if (error) throw error;
+        data.forEach(f => remote.add(f.name));
+        if (data.length < 1000) break;
+      }
       const db = await openNoteImages();
       for (const key of keys) {
         const local = await noteImage(db, 'readonly', st => st.get(key));
+        const path = `${cloudUser.id}/${key}`;
         if (local && !remote.has(key)) {
-          const boundary = 'lq_img_' + Date.now();
-          const body = new Blob([
-            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: key, parents: ['appDataFolder'] })}\r\n`,
-            `--${boundary}\r\nContent-Type: ${local.type || 'image/jpeg'}\r\n\r\n`, local, `\r\n--${boundary}--`
-          ]);
-          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-            method: 'POST', headers: { ...auth, 'Content-Type': `multipart/related; boundary=${boundary}` }, body
-          });
-          if (!res.ok) throw new Error(`Image upload failed (${res.status})`);
+          const { error } = await bucket.upload(path, local, { contentType: local.type || 'image/jpeg', upsert: true });
+          if (error) throw error;
         } else if (!local && remote.has(key)) {
-          const res = await fetch(`https://www.googleapis.com/drive/v3/files/${remote.get(key)}?alt=media`, { headers: auth });
-          if (!res.ok) throw new Error(`Image download failed (${res.status})`);
-          const blob = await res.blob();
-          await noteImage(db, 'readwrite', st => st.put(blob, key));
-          document.querySelectorAll(`img[data-img="${key}"]`).forEach(i => { i.src = URL.createObjectURL(blob); });
+          const { data, error } = await bucket.download(path);
+          if (error) throw error;
+          await noteImage(db, 'readwrite', st => st.put(data, key));
+          document.querySelectorAll(`img[data-img="${key}"]`).forEach(i => { i.src = URL.createObjectURL(data); });
         }
       }
-    }
-
-    // الدخول بيفضل شغال بعد الريفريش لحد ما تصريح جوجل يخلص (حوالي ساعة)
-    const GOOGLE_TOKEN_KEY = 'lifequest_rpg_google_token';
-    window.addEventListener('load', () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem(GOOGLE_TOKEN_KEY) || 'null');
-        if (saved && Date.now() < saved.expiry) {
-          googleAccessToken = saved.token;
-          googleTokenExpiry = saved.expiry;
-          updateGoogleSyncUi();
-          syncWithDrive(false);
-        }
-      } catch (e) {}
-    });
-
-    async function driveGet(url) {
-      const res = await fetch(url, { headers: { Authorization: `Bearer ${googleAccessToken}` } });
-      if (!res.ok) throw new Error(`Drive request failed (${res.status})`);
-      return res.json();
     }
 
     // a = الحفظ السحابي، b = الجهاز، def = القيمة الافتراضية
@@ -2684,20 +2522,18 @@
     }
 
     // مزامنة آمنة: لو الحفظ السحابي اتغير من جهاز تاني نحمله، ولو التغيير هنا بس نرفعه
-    function syncWithDrive(showFeedback = false) {
-      syncQueue = syncQueue.then(() => runDriveSync(showFeedback));
+    function syncWithCloud(showFeedback = false) {
+      syncQueue = syncQueue.then(() => runCloudSync(showFeedback));
       return syncQueue;
     }
 
-    async function runDriveSync(showFeedback) {
-      if (!googleAccessToken || Date.now() >= googleTokenExpiry) return;
+    async function runCloudSync(showFeedback) {
+      if (!sb || !cloudUser) return;
       try {
-        const about = await driveGet('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)');
-        const email = (about.user && about.user.emailAddress) || '';
+        const email = cloudUser.email || cloudUser.id;
         const previous = googleSyncPrefs.account || '';
-        const firstTime = previous !== email || googleSyncPrefs.base == null || googleSyncPrefs.v !== 2;
-        const fileId = await findDriveSaveFileId();
-        const cloud = fileId ? await driveGet(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`) : null;
+        const firstTime = previous !== email || googleSyncPrefs.base == null || googleSyncPrefs.v !== 3;
+        const cloud = await fetchCloudSave();
         const st = state.settings;
         const hasLocal = state.history.length > 0 || state.quests.length > 0 || state.customStats.length > 0 ||
           (st.goals || []).length > 0 || (st.notePages || []).some(p => p.html) || Object.keys(state.trackerData).length > 0;
@@ -2738,28 +2574,29 @@
           googleSyncPrefs.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         }
         googleSyncPrefs.account = email;
-        googleSyncPrefs.v = 2;
-        if (action === 'push' && !(await pushStateToGoogleDrive(false))) throw new Error('Upload failed');
+        googleSyncPrefs.v = 3;
+        if (action === 'push') await pushCloudSave();
         cloudReady = true;
         saveGoogleSyncPrefs();
         await syncNoteImages();
         updateGoogleSyncUi();
-        if (showFeedback) showToast('Synced with Google Drive', email, 'emerald');
+        if (showFeedback) showToast('Synced', email, 'emerald');
       } catch (err) {
-        if (showFeedback) showToast('Google Drive Sync Failed', err.message || 'Please try again.', 'rose');
+        showToast('Sync Failed', err.message || 'Please try again.', 'rose');
       }
     }
 
     function scheduleAutoGoogleSync() {
       if (!cloudReady || !googleSyncPrefs.autoSync || isApplyingCloudState) return;
-      if (!googleAccessToken || Date.now() >= googleTokenExpiry) return;
+      if (!cloudUser) return;
       clearTimeout(googleAutoSyncTimer);
-      googleAutoSyncTimer = setTimeout(() => syncWithDrive(false), 1200);
+      googleAutoSyncTimer = setTimeout(() => syncWithCloud(false), 1200);
     }
 
+    window.addEventListener('online', () => syncWithCloud(false));
     // لما ترجع للصفحة، هات آخر تحديث من الأجهزة التانية
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && cloudReady && googleSyncPrefs.autoSync) syncWithDrive(false);
+      if (!document.hidden && cloudReady && googleSyncPrefs.autoSync) syncWithCloud(false);
     });
 
     let focusPresetMinutes = state.settings?.focusMinutesSelected || 25;
